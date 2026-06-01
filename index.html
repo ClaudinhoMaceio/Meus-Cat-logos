@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Meus Catálogos Digitais Pro</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;700;800&family=Playfair+Display:wght@700&family=Montserrat:wght@900&family=Inter:wght@400;700;900&family=Roboto+Mono:wght@700&display=swap');
+        
+        :root { --primary: #6366f1; }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: #f8fafc; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+        
+        #catalog-canvas {
+            background: white; width: 210mm; min-height: 297mm; padding: 15mm;
+            margin: 0 auto; position: relative; box-shadow: 0 20px 50px rgba(0,0,0,0.1);
+        }
+
+        .sidebar-scroll::-webkit-scrollbar { width: 4px; }
+        .sidebar-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+
+        /* Classes de Fonte */
+        .font-plus { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .font-playfair { font-family: 'Playfair Display', serif; }
+        .font-montserrat { font-family: 'Montserrat', sans-serif; }
+        .font-inter { font-family: 'Inter', sans-serif; }
+        .font-mono { font-family: 'Roboto Mono', monospace; }
+
+        .loading-ia-overlay {
+            background: rgba(99, 102, 241, 0.2);
+            backdrop-filter: blur(4px);
+        }
+
+        .spin-slow {
+            animation: spin 3s linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .delete-btn { opacity: 0; transition: all 0.2s; }
+        .project-card:hover .delete-btn { opacity: 1; }
+        
+        /* Estilo do Logótipo Redondo */
+        #logo-preview-circle {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 4px solid white;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body>
+
+<!-- BARRA SUPERIOR -->
+<header class="h-16 bg-white border-b flex items-center justify-between px-6 z-50">
+    <div class="flex items-center gap-3">
+        <div class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-indigo-100">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
+        </div>
+        <div>
+            <h1 class="font-black text-slate-800 tracking-tight leading-none text-lg">Meus Catálogos</h1>
+            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Digital & Offline Pro</p>
+        </div>
+    </div>
+
+    <div class="flex items-center gap-3">
+        <div id="syncIndicator" class="flex items-center gap-2 px-3 py-1.5 bg-indigo-50 text-indigo-600 rounded-full border border-indigo-100">
+            <div class="w-2 h-2 bg-indigo-500 rounded-full"></div>
+            <span class="text-[10px] font-black uppercase">Armazenamento Ativo</span>
+        </div>
+        <button onclick="exportImage()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded-xl text-xs font-bold transition">JPG</button>
+        <button onclick="exportPDF()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition shadow-lg shadow-indigo-100">PDF HD</button>
+        <button onclick="toggleSettings()" class="p-2 text-slate-400 hover:text-slate-600 transition">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+    </div>
+</header>
+
+<main class="flex flex-1 overflow-hidden">
+    <!-- EDITOR LATERAL -->
+    <aside class="w-80 bg-white border-r flex flex-col no-print">
+        <div class="p-4 border-b bg-slate-50/50">
+            <h2 class="text-[10px] font-black uppercase text-slate-400 tracking-widest">Painel de Edição</h2>
+        </div>
+        <div class="flex-1 overflow-y-auto sidebar-scroll p-4 space-y-6">
+            
+            <!-- SEÇÃO DE IDENTIDADE / LOGO -->
+            <div class="space-y-4">
+                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Identidade Visual</p>
+                <div class="flex items-center gap-4 bg-slate-50 p-3 rounded-2xl border border-dashed border-slate-300">
+                    <div id="logoUploadBtn" class="w-16 h-16 rounded-full bg-white border flex items-center justify-center cursor-pointer hover:bg-slate-50 transition overflow-hidden">
+                        <img id="sideLogoPreview" class="hidden w-full h-full object-cover">
+                        <span id="logoPlaceholder" class="text-indigo-600">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                        </span>
+                    </div>
+                    <div class="flex-1">
+                        <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Ícone Redondo</label>
+                        <button onclick="document.getElementById('logoInput').click()" class="text-[9px] bg-indigo-100 text-indigo-700 px-3 py-1 rounded-full font-bold">MUDAR LOGO</button>
+                        <input type="file" id="logoInput" class="hidden" accept="image/*">
+                    </div>
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <input type="text" id="catTitle" placeholder="Título do Catálogo" class="w-full p-3 bg-slate-50 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-500 font-bold" oninput="autoSave()">
+                <input type="text" id="catAddress" placeholder="Endereço Físico" class="w-full p-3 bg-slate-50 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-500" oninput="autoSave()">
+                <input type="text" id="catWhatsapp" placeholder="WhatsApp (DDD + Número)" class="w-full p-3 bg-slate-50 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-green-500 font-mono" oninput="autoSave()">
+            </div>
+
+            <!-- BLOCO: TIPOGRAFIA DETALHADA -->
+            <div class="bg-indigo-50/50 p-4 rounded-2xl space-y-4 border border-indigo-100">
+                <p class="text-[10px] font-black text-indigo-600 uppercase">Personalização de Textos</p>
+                
+                <!-- Nome do Produto -->
+                <div class="space-y-2">
+                    <label class="text-[9px] font-bold text-slate-500 uppercase italic">Nome dos Produtos</label>
+                    <div class="flex gap-2">
+                        <select id="nameFont" class="flex-1 p-2 border rounded-lg text-[10px] font-bold outline-none" onchange="autoSave()">
+                            <option value="font-plus">Jakarta</option>
+                            <option value="font-playfair">Playfair</option>
+                            <option value="font-montserrat">Montserrat</option>
+                            <option value="font-inter">Inter</option>
+                            <option value="font-mono">Mono</option>
+                        </select>
+                        <input type="number" id="nameSize" value="12" class="w-14 p-2 border rounded-lg text-[10px] text-center" oninput="autoSave()">
+                    </div>
+                </div>
+
+                <!-- Preço -->
+                <div class="space-y-2">
+                    <label class="text-[9px] font-bold text-slate-500 uppercase italic">Preços/Valores</label>
+                    <div class="flex gap-2">
+                        <select id="priceFont" class="flex-1 p-2 border rounded-lg text-[10px] font-bold outline-none" onchange="autoSave()">
+                            <option value="font-plus">Jakarta</option>
+                            <option value="font-playfair">Playfair</option>
+                            <option value="font-montserrat">Montserrat</option>
+                            <option value="font-inter">Inter</option>
+                            <option value="font-mono" selected>Mono</option>
+                        </select>
+                        <input type="number" id="priceSize" value="24" class="w-14 p-2 border rounded-lg text-[10px] text-center" oninput="autoSave()">
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-slate-50 p-4 rounded-2xl space-y-4 border border-slate-100">
+                <p class="text-[10px] font-black text-slate-400 uppercase">Cores e Geral</p>
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="space-y-1">
+                        <label class="text-[9px] font-bold text-slate-500">Cor Títulos</label>
+                        <input type="color" id="catColor" value="#1e293b" class="w-full h-10 p-1 bg-white border rounded-xl cursor-pointer" oninput="autoSave()">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[9px] font-bold text-slate-500">Cor Preços</label>
+                        <input type="color" id="priceColor" value="#6366f1" class="w-full h-10 p-1 bg-white border rounded-xl cursor-pointer" oninput="autoSave()">
+                    </div>
+                </div>
+                <div class="flex items-center justify-between">
+                    <label class="text-[9px] font-bold text-slate-500 uppercase">Fundo do Papel</label>
+                    <input type="color" id="bgColor" value="#ffffff" class="w-8 h-8 p-1 rounded-full border shadow-sm" oninput="autoSave()">
+                </div>
+            </div>
+
+            <hr>
+
+            <div class="space-y-4">
+                <div class="flex justify-between items-center">
+                    <p class="text-[10px] font-black uppercase text-slate-400">Produtos</p>
+                    <label class="bg-indigo-600 text-white px-3 py-1.5 rounded-lg text-[9px] font-black cursor-pointer hover:bg-indigo-700 transition shadow-md shadow-indigo-100">
+                        + ADD FOTOS
+                        <input type="file" id="multiFiles" multiple accept="image/*" class="hidden">
+                    </label>
+                </div>
+                <div id="editList" class="space-y-3 pb-10"></div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ÁREA DE PREVIEW -->
+    <div class="flex-1 bg-slate-100 overflow-auto p-12 flex justify-center">
+        <div id="zoom-container" style="transform: scale(0.65); transform-origin: top center;">
+            <div id="catalog-canvas">
+                <div class="flex flex-col items-center mb-12 text-center">
+                    <!-- LOGO NO PREVIEW -->
+                    <div id="canvasLogoContainer" class="hidden mb-6">
+                        <img id="logo-preview-circle" src="">
+                    </div>
+                    
+                    <h1 id="viewTitle" class="text-5xl font-black mb-2 tracking-tighter"></h1>
+                    <p id="viewAddress" class="text-slate-400 text-xs font-bold uppercase tracking-[0.3em]"></p>
+                    <div id="accentBar" class="w-20 h-1.5 mt-6 rounded-full"></div>
+                </div>
+                <div id="productGrid" class="grid gap-12"></div>
+                <div class="mt-auto pt-12 border-t border-slate-100 flex justify-between items-end">
+                    <div id="waView" class="hidden space-y-3">
+                        <p class="text-[9px] font-black text-slate-400 uppercase">Fazer Pedido Agora</p>
+                        <div class="flex items-center gap-3 bg-green-600 text-white px-6 py-3 rounded-2xl shadow-xl shadow-green-100">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l2.28-2.28a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                            <span id="waText" class="font-bold text-xl tracking-tight"></span>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <p id="footerTitle" class="text-lg font-black text-slate-900 uppercase italic"></p>
+                        <p class="text-[9px] text-slate-300 font-bold uppercase tracking-widest mt-1">Sincronizado • Alta Definição</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<nav class="h-20 bg-white border-t flex items-center px-6 gap-4 no-print overflow-x-auto shrink-0">
+    <button onclick="createNewProject()" class="shrink-0 w-14 h-14 bg-slate-900 text-white rounded-2xl flex items-center justify-center hover:bg-black transition shadow-lg">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <div class="w-px h-10 bg-slate-200"></div>
+    <div id="projectsList" class="flex gap-3"></div>
+</nav>
+
+<!-- MODAL EXCLUSÃO -->
+<div id="deleteModal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-[110] flex items-center justify-center hidden">
+    <div class="bg-white max-w-sm w-full p-8 rounded-[2rem] shadow-2xl text-center">
+        <div class="w-16 h-16 bg-red-50 text-red-500 rounded-2xl flex items-center justify-center mx-auto mb-6">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 6h18m-2 0v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6m3 0V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2m-6 5v6m4-6v6"/></svg>
+        </div>
+        <h3 class="text-xl font-black text-slate-800 mb-2">Excluir Catálogo?</h3>
+        <p class="text-sm text-slate-500 mb-8">Esta ação removerá permanentemente o catálogo do seu navegador.</p>
+        <div class="grid grid-cols-2 gap-3">
+            <button onclick="closeDeleteModal()" class="py-3 px-6 bg-slate-100 text-slate-600 rounded-xl font-bold text-xs uppercase">Cancelar</button>
+            <button id="confirmDeleteBtn" class="py-3 px-6 bg-red-500 text-white rounded-xl font-bold text-xs uppercase shadow-lg shadow-red-100">Excluir</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL CONFIG -->
+<div id="settingsModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[100] flex items-center justify-center hidden">
+    <div class="bg-white w-full max-w-lg rounded-[2.5rem] p-10 shadow-2xl">
+        <div class="flex justify-between items-center mb-8">
+            <h2 class="text-3xl font-black text-slate-800 italic">Gestão de Dados</h2>
+            <button onclick="toggleSettings()" class="text-slate-400 hover:text-slate-600">✕</button>
+        </div>
+        <div class="space-y-6">
+            <div class="p-6 bg-slate-50 border-2 border-slate-100 rounded-3xl space-y-4 text-center">
+                <div class="w-16 h-16 bg-indigo-100 text-indigo-600 rounded-2xl mx-auto flex items-center justify-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                </div>
+                <h3 class="font-black text-slate-800 uppercase text-xs tracking-widest">Backup de Segurança</h3>
+                <p class="text-sm text-slate-500">Exporte todos os seus catálogos para um ficheiro JSON e guarde-o no seu computador como segurança extra.</p>
+                <button onclick="downloadBackup()" class="w-full bg-slate-800 text-white py-4 rounded-2xl font-black text-sm uppercase shadow-xl hover:bg-black transition">Descarregar Backup (.JSON)</button>
+            </div>
+            <button onclick="importBackup()" class="w-full border-2 border-slate-100 p-4 rounded-2xl font-bold text-xs uppercase hover:bg-slate-50 transition">Restaurar de Ficheiro</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let projects = [];
+    let currentId = null;
+    let projectToDeleteId = null;
+    let db;
+
+    // --- SISTEMA INDEXEDDB ---
+    const initDB = () => {
+        return new Promise((resolve, reject) => {
+            const request = indexedDB.open("CatalogoDB", 1);
+            request.onupgradeneeded = e => {
+                const db = e.target.result;
+                if (!db.objectStoreNames.contains("projects")) {
+                    db.createObjectStore("projects", { keyPath: "id" });
+                }
+            };
+            request.onsuccess = e => {
+                db = e.target.result;
+                resolve(db);
+            };
+            request.onerror = e => reject(e);
+        });
+    };
+
+    const loadFromDB = async () => {
+        return new Promise((resolve) => {
+            const transaction = db.transaction(["projects"], "readonly");
+            const store = transaction.objectStore("projects");
+            const request = store.getAll();
+            request.onsuccess = () => resolve(request.result);
+        });
+    };
+
+    const saveToDB = async (data) => {
+        const transaction = db.transaction(["projects"], "readwrite");
+        const store = transaction.objectStore("projects");
+        store.clear();
+        data.forEach(item => store.put(item));
+    };
+
+    // --- INICIALIZAÇÃO ---
+    window.onload = async () => {
+        try {
+            await initDB();
+            const saved = await loadFromDB();
+            if (saved && saved.length > 0) {
+                projects = saved;
+                selectProject(projects[0].id);
+            } else {
+                createNewProject();
+            }
+        } catch (e) {
+            console.error("Erro ao carregar DB:", e);
+            createNewProject();
+        }
+    };
+
+    async function autoSave() {
+        if (!currentId) return;
+        const idx = projects.findIndex(p => p.id === currentId);
+        if(idx === -1) return;
+
+        projects[idx].title = document.getElementById('catTitle').value;
+        projects[idx].address = document.getElementById('catAddress').value;
+        projects[idx].whatsapp = document.getElementById('catWhatsapp').value;
+        projects[idx].color = document.getElementById('catColor').value;
+        projects[idx].priceColor = document.getElementById('priceColor').value;
+        projects[idx].bgColor = document.getElementById('bgColor').value;
+        
+        projects[idx].nameFont = document.getElementById('nameFont').value;
+        projects[idx].nameSize = document.getElementById('nameSize').value;
+        projects[idx].priceFont = document.getElementById('priceFont').value;
+        projects[idx].priceSize = document.getElementById('priceSize').value;
+        
+        // O logo é salvo na alteração do input file
+
+        await saveToDB(projects);
+        renderProjectsList();
+        renderCatalog();
+    }
+
+    function createNewProject() {
+        const id = Date.now();
+        projects.unshift({
+            id, title: "Novo Catálogo", address: "", whatsapp: "",
+            logo: "", // Inicializa vazio
+            color: "#1e293b", priceColor: "#6366f1", bgColor: "#ffffff",
+            nameFont: "font-plus", nameSize: 12,
+            priceFont: "font-mono", priceSize: 24,
+            products: []
+        });
+        selectProject(id);
+    }
+
+    function selectProject(id) {
+        currentId = id;
+        const p = projects.find(pr => pr.id === id);
+        if(!p) return;
+
+        document.getElementById('catTitle').value = p.title;
+        document.getElementById('catAddress').value = p.address;
+        document.getElementById('catWhatsapp').value = p.whatsapp;
+        document.getElementById('catColor').value = p.color;
+        document.getElementById('priceColor').value = p.priceColor;
+        document.getElementById('bgColor').value = p.bgColor;
+        
+        document.getElementById('nameFont').value = p.nameFont || "font-plus";
+        document.getElementById('nameSize').value = p.nameSize || 12;
+        document.getElementById('priceFont').value = p.priceFont || "font-mono";
+        document.getElementById('priceSize').value = p.priceSize || 24;
+
+        // Atualiza Preview do Logo no Painel
+        const sidePreview = document.getElementById('sideLogoPreview');
+        const sidePlaceholder = document.getElementById('logoPlaceholder');
+        if (p.logo) {
+            sidePreview.src = p.logo;
+            sidePreview.classList.remove('hidden');
+            sidePlaceholder.classList.add('hidden');
+        } else {
+            sidePreview.classList.add('hidden');
+            sidePlaceholder.classList.remove('hidden');
+        }
+
+        renderEditList();
+        renderCatalog();
+        renderProjectsList();
+    }
+
+    // --- MANIPULAÇÃO DO LOGO ---
+    document.getElementById('logoInput').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = async (ev) => {
+            const pIdx = projects.findIndex(p => p.id === currentId);
+            if (pIdx !== -1) {
+                projects[pIdx].logo = ev.target.result;
+                autoSave();
+                selectProject(currentId); // Atualiza as visualizações
+            }
+        };
+        reader.readAsDataURL(file);
+    });
+
+    function escapeHtml(text) {
+        return String(text ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+    function getGridConfig(total) {
+        if (total <= 1) return { cols: 1, gap: 16, className: "grid-cols-1 gap-10" };
+        if (total <= 4) return { cols: 2, gap: 14, className: "grid-cols-2 gap-10" };
+        if (total <= 9) return { cols: 3, gap: 12, className: "grid-cols-3 gap-8" };
+        return { cols: 3, gap: 8, className: "grid-cols-3 gap-6" };
+    }
+
+    function getAdaptiveTextSizes(totalProducts, baseNameSize, basePriceSize) {
+        const nameBase = Number(baseNameSize) || 12;
+        const priceBase = Number(basePriceSize) || 24;
+
+        if (totalProducts >= 16) {
+            return { name: Math.min(nameBase, 9), price: Math.min(priceBase, 14) };
+        }
+        if (totalProducts >= 10) {
+            return { name: Math.min(nameBase, 10), price: Math.min(priceBase, 16) };
+        }
+        if (totalProducts >= 7) {
+            return { name: Math.min(nameBase, 11), price: Math.min(priceBase, 18) };
+        }
+        return { name: nameBase, price: priceBase };
+    }
+
+    function inferProductNameFromFileName(fileName, fallbackName) {
+        if (!fileName) return fallbackName;
+
+        const withoutExtension = fileName.replace(/\.[^/.]+$/, "");
+        const cleaned = withoutExtension
+            .replace(/[_-]+/g, " ")
+            .replace(/\s+/g, " ")
+            .replace(/[0-9]+x[0-9]+/gi, " ")
+            .replace(/[0-9]{2,}/g, " ")
+            .trim();
+
+        if (!cleaned) return fallbackName;
+
+        const words = cleaned.split(" ").filter(Boolean);
+        if (!words.length) return fallbackName;
+
+        const titleCase = words
+            .map((word) => word.charAt(0).toLocaleUpperCase("pt-BR") + word.slice(1).toLocaleLowerCase("pt-BR"))
+            .join(" ");
+
+        return titleCase || fallbackName;
+    }
+
+    // --- PRODUTOS MANUAIS ---
+    document.getElementById('multiFiles').addEventListener('change', function(e) {
+        const files = Array.from(e.target.files);
+        const pIdx = projects.findIndex(p => p.id === currentId);
+        if (pIdx === -1 || files.length === 0) return;
+        
+        files.forEach((file) => {
+            const reader = new FileReader();
+            reader.onload = async (ev) => {
+                const prodId = Date.now() + Math.random();
+                const productNumber = projects[pIdx].products.length + 1;
+                const fallbackName = `Produto ${productNumber}`;
+                const inferredName = inferProductNameFromFileName(file.name, fallbackName);
+                const newProd = { id: prodId, img: ev.target.result, name: inferredName, price: "" };
+                projects[pIdx].products.push(newProd);
+                await autoSave();
+                renderEditList();
+                renderCatalog();
+            };
+            reader.readAsDataURL(file);
+        });
+
+        e.target.value = "";
+    });
+
+    function renderEditList() {
+        const list = document.getElementById('editList');
+        list.innerHTML = '';
+        const p = projects.find(pr => pr.id === currentId);
+        if(!p) return;
+        p.products.forEach((prod, i) => {
+            list.innerHTML += `
+                <div class="bg-slate-50 p-2.5 rounded-2xl flex gap-3 relative group border border-transparent hover:border-indigo-100 transition">
+                    <div class="relative w-14 h-14 shrink-0">
+                        <img src="${prod.img}" class="w-full h-full object-cover rounded-xl shadow-sm">
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <input type="text" value="${escapeHtml(prod.name)}" class="w-full text-[10px] bg-transparent font-bold outline-none truncate" oninput="updateProd(${i}, 'name', this.value)">
+                        <input type="text" value="${escapeHtml(prod.price)}" class="w-full text-[10px] bg-transparent font-black text-indigo-600 outline-none" oninput="updateProd(${i}, 'price', this.value)" placeholder="0,00">
+                    </div>
+                    <button onclick="removeProd(${i})" class="opacity-0 group-hover:opacity-100 text-slate-300 hover:text-red-500 p-1">✕</button>
+                </div>
+            `;
+        });
+    }
+
+    function updateProd(idx, field, val) {
+        const pIdx = projects.findIndex(p => p.id === currentId);
+        if(pIdx !== -1) { projects[pIdx].products[idx][field] = val; autoSave(); }
+    }
+
+    function removeProd(i) {
+        const pIdx = projects.findIndex(p => p.id === currentId);
+        if(pIdx !== -1) { projects[pIdx].products.splice(i, 1); autoSave(); renderEditList(); }
+    }
+
+    function getAdaptiveTitleSize(titleText, totalProducts) {
+        const len = (titleText || "").trim().length;
+        if (totalProducts >= 14 || len > 22) return 32;
+        if (totalProducts >= 9 || len > 14) return 38;
+        return 48;
+    }
+
+    function renderCatalog() {
+        const p = projects.find(pr => pr.id === currentId);
+        if(!p) return;
+        const canvas = document.getElementById('catalog-canvas');
+        canvas.style.backgroundColor = p.bgColor;
+        
+        // Renderiza Logo no Canvas
+        const logoCont = document.getElementById('canvasLogoContainer');
+        const logoImg = document.getElementById('logo-preview-circle');
+        if (p.logo) {
+            logoCont.classList.remove('hidden');
+            logoImg.src = p.logo;
+        } else {
+            logoCont.classList.add('hidden');
+        }
+
+        const titleEl = document.getElementById('viewTitle');
+        const titleSize = getAdaptiveTitleSize(p.title, p.products.length);
+        titleEl.innerText = p.title;
+        titleEl.style.color = p.color;
+        titleEl.style.fontSize = `${titleSize}px`;
+        titleEl.style.lineHeight = "1.08";
+        titleEl.style.letterSpacing = "-0.02em";
+        titleEl.style.wordBreak = "break-word";
+        titleEl.style.maxWidth = "100%";
+        document.getElementById('viewAddress').innerText = p.address;
+        document.getElementById('accentBar').style.backgroundColor = p.priceColor;
+        
+        const waV = document.getElementById('waView');
+        if(p.whatsapp) { waV.classList.remove('hidden'); document.getElementById('waText').innerText = p.whatsapp; }
+        else waV.classList.add('hidden');
+        document.getElementById('footerTitle').innerText = p.title;
+
+        const grid = document.getElementById('productGrid');
+        grid.innerHTML = '';
+        const gridConfig = getGridConfig(p.products.length);
+        const textSizes = getAdaptiveTextSizes(p.products.length, p.nameSize, p.priceSize);
+        grid.className = `grid ${gridConfig.className}`;
+        
+        p.products.forEach(prod => {
+            grid.innerHTML += `
+                <div class="flex flex-col items-center w-full">
+                    <div class="w-full max-w-full aspect-square rounded-[2rem] overflow-hidden shadow-lg bg-white mb-4">
+                        <img src="${prod.img}" class="w-full h-full object-cover">
+                    </div>
+                    <div class="text-center w-full px-1" style="min-height: 54px;">
+                        <h4 class="${p.nameFont || 'font-plus'} font-bold text-slate-800 uppercase break-words" style="margin: 0; line-height: 1.2; font-size: ${textSizes.name}px;">${escapeHtml(prod.name)}</h4>
+                        ${prod.price ? `<p class="${p.priceFont || 'font-mono'} font-black italic" style="margin: 4px 0 0 0; line-height: 1.1; color: ${p.priceColor}; font-size: ${textSizes.price}px;"><span class="text-[10px] opacity-40 mr-1">R$</span>${escapeHtml(prod.price)}</p>` : ''}
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    function renderProjectsList() {
+        const list = document.getElementById('projectsList');
+        list.innerHTML = '';
+        projects.forEach(p => {
+            const active = p.id === currentId;
+            list.innerHTML += `
+                <div onclick="selectProject(${p.id})" class="project-card shrink-0 w-40 p-3.5 rounded-2xl border-2 cursor-pointer transition relative ${active ? 'border-indigo-600 bg-indigo-50' : 'border-slate-100 bg-white'}">
+                    <button onclick="openDeleteModal(event, ${p.id})" class="delete-btn absolute top-2 right-2 w-6 h-6 bg-red-50 text-red-500 rounded-lg flex items-center justify-center hover:bg-red-500 hover:text-white transition">✕</button>
+                    <p class="text-[11px] font-black uppercase truncate pr-4">${p.title || 'Catálogo'}</p>
+                    <p class="text-[9px] font-bold text-slate-400 mt-1">${p.products.length} Itens</p>
+                </div>
+            `;
+        });
+    }
+
+    // --- EXPORTAÇÃO ---
+    async function exportImage() {
+        const p = projects.find(pr => pr.id === currentId);
+        if (!p) return;
+
+        if (!p.products.length) {
+            alert("Adicione pelo menos uma imagem para exportar JPG.");
+            return;
+        }
+
+        const layout = getPdfPageLayout(p.products.length);
+        const perPage = layout.cols * layout.rows;
+        const totalPages = Math.ceil(p.products.length / perPage);
+
+        for (let pageIndex = 0; pageIndex < totalPages; pageIndex++) {
+            const start = pageIndex * perPage;
+            const end = start + perPage;
+            const productsOnPage = p.products.slice(start, end);
+            const pageNode = document.createElement('div');
+            pageNode.style.position = "fixed";
+            pageNode.style.left = "-99999px";
+            pageNode.style.top = "0";
+            pageNode.style.zIndex = "-1";
+            pageNode.innerHTML = createPdfPageHtml(p, productsOnPage, pageIndex, totalPages, layout);
+            document.body.appendChild(pageNode);
+
+            await new Promise(resolve => setTimeout(resolve, 60));
+            const canvas = await html2canvas(pageNode.firstElementChild, { scale: 2.5, useCORS: true, backgroundColor: p.bgColor || "#ffffff" });
+            const link = document.createElement('a');
+            link.download = `catalogo-${currentId}-pagina-${pageIndex + 1}.jpg`;
+            link.href = canvas.toDataURL('image/jpeg', 0.95);
+            link.click();
+            pageNode.remove();
+        }
+    }
+
+    function getPdfPageLayout(totalProducts) {
+        if (totalProducts <= 2) return { cols: 1, rows: 2, gap: 18 };
+        if (totalProducts <= 6) return { cols: 2, rows: 3, gap: 14 };
+        if (totalProducts <= 12) return { cols: 3, rows: 4, gap: 12 };
+        return { cols: 4, rows: 4, gap: 10 };
+    }
+
+    function createPdfPageHtml(project, productsOnPage, pageIndex, totalPages, layout) {
+        const textSizes = getAdaptiveTextSizes(layout.cols * layout.rows, project.nameSize, project.priceSize);
+        const titleSize = getAdaptiveTitleSize(project.title || "", layout.cols * layout.rows);
+        const showLogo = project.logo ? `
+            <div style="display:flex;justify-content:center;margin-bottom:16px;">
+                <img src="${project.logo}" style="width:68px;height:68px;border-radius:999px;object-fit:cover;border:3px solid #fff;box-shadow:0 8px 20px rgba(0,0,0,.12);">
+            </div>
+        ` : '';
+
+        const productsHtml = productsOnPage.map(prod => `
+            <div style="display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;">
+                <div style="position:relative;width:100%;padding-top:100%;border-radius:18px;overflow:hidden;background:#fff;box-shadow:0 8px 20px rgba(15,23,42,.08);">
+                    <img src="${prod.img}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;">
+                </div>
+                <div style="text-align:center;max-width:100%;width:100%;min-height:42px;">
+                    <p style="margin:0;line-height:1.2;font-weight:700;text-transform:uppercase;color:#1e293b;font-size:${textSizes.name}px;word-break:break-word;">${escapeHtml(prod.name || "Produto")}</p>
+                    ${prod.price ? `<p style="margin:4px 0 0 0;line-height:1.1;font-weight:900;font-style:italic;color:${project.priceColor};font-size:${textSizes.price}px;">R$ ${escapeHtml(prod.price)}</p>` : ''}
+                </div>
+            </div>
+        `).join('');
+
+        return `
+            <div style="width:210mm;min-height:297mm;padding:10mm 12mm;background:${project.bgColor};font-family:'Plus Jakarta Sans',sans-serif;display:flex;flex-direction:column;box-sizing:border-box;">
+                <div style="text-align:center;margin-bottom:12px;">
+                    ${showLogo}
+                    <h1 style="margin:0;font-size:${titleSize}px;line-height:1.08;font-weight:900;color:${project.color};text-transform:uppercase;letter-spacing:-0.02em;word-break:break-word;">${escapeHtml(project.title || "Catálogo")}</h1>
+                    <p style="margin:8px 0 0 0;font-size:10px;color:#64748b;letter-spacing:.2em;text-transform:uppercase;">${escapeHtml(project.address || "")}</p>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(${layout.cols}, minmax(0, 1fr));gap:${layout.gap}px;align-content:start;flex:1;">
+                    ${productsHtml}
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:flex-end;border-top:1px solid #e2e8f0;margin-top:10px;padding-top:8px;font-size:10px;color:#94a3b8;">
+                    <span>${project.whatsapp ? `WhatsApp: ${escapeHtml(project.whatsapp)}` : ""}</span>
+                    <span>Página ${pageIndex + 1}/${totalPages}</span>
+                </div>
+            </div>
+        `;
+    }
+
+    async function exportPDF() {
+        const p = projects.find(pr => pr.id === currentId);
+        if (!p) return;
+
+        if (!p.products.length) {
+            alert("Adicione pelo menos uma imagem para exportar o PDF.");
+            return;
+        }
+
+        const layout = getPdfPageLayout(p.products.length);
+        const perPage = layout.cols * layout.rows;
+        const totalPages = Math.ceil(p.products.length / perPage);
+        const pdf = new jspdf.jsPDF('p', 'mm', 'a4');
+
+        for (let pageIndex = 0; pageIndex < totalPages; pageIndex++) {
+            const start = pageIndex * perPage;
+            const end = start + perPage;
+            const productsOnPage = p.products.slice(start, end);
+            const pageNode = document.createElement('div');
+            pageNode.style.position = "fixed";
+            pageNode.style.left = "-99999px";
+            pageNode.style.top = "0";
+            pageNode.style.zIndex = "-1";
+            pageNode.innerHTML = createPdfPageHtml(p, productsOnPage, pageIndex, totalPages, layout);
+            document.body.appendChild(pageNode);
+
+            await new Promise(resolve => setTimeout(resolve, 60));
+            const canvas = await html2canvas(pageNode.firstElementChild, { scale: 2.5, useCORS: true, backgroundColor: p.bgColor || "#ffffff" });
+            const img = canvas.toDataURL('image/jpeg', 0.95);
+
+            if (pageIndex > 0) pdf.addPage('a4', 'p');
+            pdf.addImage(img, 'JPEG', 0, 0, 210, 297);
+            pageNode.remove();
+        }
+
+        pdf.save(`catalogo-${currentId}.pdf`);
+    }
+
+    // --- MODAIS E BACKUP ---
+    function openDeleteModal(e, id) { e.stopPropagation(); projectToDeleteId = id; document.getElementById('deleteModal').classList.remove('hidden'); }
+    function closeDeleteModal() { projectToDeleteId = null; document.getElementById('deleteModal').classList.add('hidden'); }
+    document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
+        if (!projectToDeleteId) return;
+        projects = projects.filter(p => p.id !== projectToDeleteId);
+        await saveToDB(projects);
+        if (currentId === projectToDeleteId) { if (projects.length > 0) selectProject(projects[0].id); else createNewProject(); } 
+        else { renderProjectsList(); }
+        closeDeleteModal();
+    });
+
+    function toggleSettings() { document.getElementById('settingsModal').classList.toggle('hidden'); }
+    function downloadBackup() {
+        const data = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(projects));
+        const a = document.createElement('a'); a.href = data; a.download = "backup_catalogos.json"; a.click();
+    }
+    function importBackup() {
+        const inp = document.createElement('input'); inp.type = 'file'; inp.onchange = e => {
+            const r = new FileReader(); r.onload = async ev => {
+                projects = JSON.parse(ev.target.result);
+                await saveToDB(projects);
+                location.reload();
+            }; r.readAsText(e.target.files[0]);
+        }; inp.click();
+    }
+</script>
+
+</body>
+</html>
